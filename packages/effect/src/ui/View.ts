@@ -953,9 +953,13 @@ export const withFields = <B extends ElementBuilder<any, any, any, any>>(
 const copyBuilder = <B extends ElementBuilder<any, any, any, any>>(
   builder: B
 ): B => {
-  // Counted in place: `Object.keys` would make an array for every copy.
+  // On callable roots Bun spends more in `for…in` than allocating the key array.
   let fields = 0
-  for (const _ in builder) fields++
+  if (typeof builder === "function") {
+    fields = Object.keys(builder).length
+  } else {
+    for (const _ in builder) fields++
+  }
   if (fields === builderFields.length) {
     const proto = Object.getPrototypeOf(builder)
     let copier = proto === lastProto ? lastCopier : copiers.get(proto)

@@ -412,6 +412,15 @@ describe("Html", () => {
         )
       }))
 
+    it("keeps fields added to a shorthand after its first call", () => {
+      const root = View.shorthand(button())
+      const first = root("First")
+      Object.assign(root, { tone: "warm" })
+      assert.isFalse("tone" in first)
+      assert.propertyVal(root("Second"), "tone", "warm")
+      assert.propertyVal(root.id("save"), "tone", "warm")
+    })
+
     it("a field added to a library builder under a string key is kept by its chain calls", () => {
       const decorated = Object.assign(
         new View.ElementBuilder<TodoMessage>("button"),
