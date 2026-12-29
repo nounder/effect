@@ -412,6 +412,21 @@ describe("Html", () => {
         )
       }))
 
+    it("only fixes the shape of shared callable tags, not their chains or custom roots", () => {
+      const h = helper()
+      assert.isFrozen(h.div)
+      assert.isFrozen(h.svgText)
+      const first = h.div("First")
+      const second = h.div.id("second").children("Second")
+      assert.deepStrictEqual(first.content, [View.text("First")])
+      assert.deepStrictEqual(second.content, [View.text("Second")])
+      assert.isExtensible(second)
+      const custom = View.shorthand(button())
+      custom("First")
+      Object.assign(custom, { tone: "warm" })
+      assert.propertyVal(custom("Next"), "tone", "warm")
+    })
+
     it("a field added to a library builder under a string key is kept by its chain calls", () => {
       const decorated = Object.assign(
         new View.ElementBuilder<TodoMessage>("button"),

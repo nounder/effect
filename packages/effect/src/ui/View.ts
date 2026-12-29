@@ -953,6 +953,10 @@ export const withFields = <B extends ElementBuilder<any, any, any, any>>(
 const copyBuilder = <B extends ElementBuilder<any, any, any, any>>(
   builder: B
 ): B => {
+  if (typeof builder === "function") {
+    const copier = rootCopiers.get(builder)
+    if (copier !== undefined) return new copier(builder) as B
+  }
   // Counted in place: `Object.keys` would make an array for every copy.
   let fields = 0
   for (const _ in builder) fields++
@@ -964,7 +968,11 @@ const copyBuilder = <B extends ElementBuilder<any, any, any, any>>(
     }
     lastProto = proto
     lastCopier = copier
-    if (copier !== null) return new copier(builder) as B
+    if (copier !== null) {
+      // Only a frozen root is guaranteed to keep its fields and prototype.
+      if (typeof builder === "function" && Object.isFrozen(builder)) rootCopiers.set(builder, copier)
+      return new copier(builder) as B
+    }
   }
   return Object.assign(Object.create(Object.getPrototypeOf(builder)), builder)
 }
@@ -990,6 +998,7 @@ type Copier = new(
 
 /** A class's copier by its prototype, or `null` for a class whose builders are copied generically. */
 const copiers = new WeakMap<object, Copier | null>()
+const rootCopiers = new WeakMap<object, Copier>()
 let lastProto: object | undefined
 let lastCopier: Copier | null = null
 
