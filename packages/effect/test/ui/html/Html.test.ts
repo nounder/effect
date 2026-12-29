@@ -412,6 +412,20 @@ describe("Html", () => {
         )
       }))
 
+    it("copies the shorthand's own fields, even after decoration", () => {
+      const source = Object.assign(button(), { tone: "warm" })
+      const root = View.shorthand(source)
+      source.tone = "cold"
+      const first = root("First")
+      assert.propertyVal(first, "tone", "warm")
+      Object.assign(root, { tone: "bright" })
+      assert.propertyVal(root.id("save"), "tone", "bright")
+      assert.propertyVal(first, "tone", "warm")
+      const other = View.shorthand(source)
+      Reflect.deleteProperty(other, "tone")
+      assert.isFalse("tone" in other("Next"))
+    })
+
     it("a field added to a library builder under a string key is kept by its chain calls", () => {
       const decorated = Object.assign(
         new View.ElementBuilder<TodoMessage>("button"),

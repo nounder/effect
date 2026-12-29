@@ -953,6 +953,9 @@ export const withFields = <B extends ElementBuilder<any, any, any, any>>(
 const copyBuilder = <B extends ElementBuilder<any, any, any, any>>(
   builder: B
 ): B => {
+  if (typeof builder === "function") {
+    builder = (shorthandSources.get(builder) ?? builder) as B
+  }
   // Counted in place: `Object.keys` would make an array for every copy.
   let fields = 0
   for (const _ in builder) fields++
@@ -1968,6 +1971,8 @@ type InputsOf<B> = B extends {
 } ? Inputs
   : never
 
+const shorthandSources = new WeakMap<object, ElementBuilder<any, any, any, any>>()
+
 /**
  * Makes a builder callable as `Shorthand` describes, for a vocabulary's
  * `tags`. Make one per tag, once: `h` shares it across renders.
@@ -1989,9 +1994,26 @@ export const shorthand = <
 >(
   builder: B
 ): Shorthand<B> => {
-  const root = (...inputs: ReadonlyArray<Input<any, any>>) => (root as any).children(...inputs)
-  Object.setPrototypeOf(root, Object.getPrototypeOf(builder))
-  return Object.assign(root, builder) as any
+  const target = (...inputs: ReadonlyArray<Input<any, any>>): any => (root as any).children(...inputs)
+  Object.setPrototypeOf(target, Object.getPrototypeOf(builder))
+  Object.assign(target, builder)
+  // Enumerate a plain snapshot until a vocabulary decorates the callable itself.
+  const root = new Proxy(target, {
+    defineProperty(target, key, descriptor) {
+      shorthandSources.delete(root)
+      return Reflect.defineProperty(target, key, descriptor)
+    },
+    deleteProperty(target, key) {
+      shorthandSources.delete(root)
+      return Reflect.deleteProperty(target, key)
+    },
+    setPrototypeOf(target, prototype) {
+      shorthandSources.delete(root)
+      return Reflect.setPrototypeOf(target, prototype)
+    }
+  })
+  shorthandSources.set(root, copyBuilder(target as any))
+  return root as any
 }
 
 /**
